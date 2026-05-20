@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#1a1f2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <title>Levantamiento de Cargas</title>
+<style>
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #1a1f2e;
+  --bg-card: #242a3a;
+  --bg-hover: #2d3448;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent: #58a6ff;
+  --accent-hover: #79b8ff;
+  --accent-green: #3fb950;
+  --accent-red: #f85149;
+  --accent-yellow: #ffd700;
+  --accent-orange: #d29922;
+  --border: #30363d;
+  --shadow: rgba(0,0,0,0.4);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+input, textarea, select, button { font-family: var(--font); font-size: 16px; }
+button { cursor: pointer; border: none; background: none; color: inherit; }
+
+/* Screens */
+.screen { display: none; height: 100%; flex-direction: column; }
+.screen.active { display: flex; }
+
+/* Header */
+.header {
+  padding: 16px 16px 12px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.header-row {
+  display: flex; align-items: center; gap: 12px;
+}
+.header-back {
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 20px; flex-shrink: 0;
+}
+.header-back:active { background: var(--bg-hover); }
+.header-title { font-size: 18px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+/* Content scroll area */
+.content { flex: 1; overflow-y: auto; padding: 12px 16px 100px; -webkit-overflow-scrolling: touch; }
+
+/* Cards */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  transition: transform 0.1s;
+}
+.card:active { transform: scale(0.98); background: var(--bg-hover); }
+.card-header {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+}
+.card-name {
+  font-size: 15px; font-weight: 600; color: var(--text-primary);
+  word-break: break-word;
+}
+.card-details {
+  font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4;
+}
+.card-actions {
+  display: flex; gap: 4px; flex-shrink: 0;
+}
+.card-actions button {
+  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 16px;
+}
+.card-actions button:active { background: var(--bg-hover); }
+.card-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500;
+}
+.badge-green { background: rgba(63,185,80,0.15); color: var(--accent-green); }
+.badge-red { background: rgba(248,81,73,0.15); color: var(--accent-red); }
+.badge-blue { background: rgba(88,166,255,0.15); color: var(--accent); }
+.badge-yellow { background: rgba(210,153,34,0.15); color: var(--accent-yellow); }
+
+/* Checklist chips */
+.checklist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.check-item {
+  font-size: 11px; padding: 2px 6px; border-radius: 6px;
+  border: 1px solid var(--border); display: flex; align-items: center; gap: 3px;
+}
+.check-item.ok { border-color: rgba(63,185,80,0.3); color: var(--accent-green); }
+.check-item.missing { border-color: rgba(248,81,73,0.3); color: var(--accent-red); }
+
+/* Sub-items count */
+.sub-count {
+  font-size: 12px; color: var(--accent); margin-top: 6px;
+  display: flex; align-items: center; gap: 4px;
+}
+
+/* FAB */
+.fab {
+  position: fixed; bottom: calc(24px + var(--safe-bottom)); right: 24px;
+  width: 60px; height: 60px; border-radius: 30px;
+  background: var(--accent); color: #fff; font-size: 28px;
+  box-shadow: 0 4px 16px rgba(88,166,255,0.3);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.2s, box-shadow 0.2s; z-index: 10;
+}
+.fab:active { transform: scale(0.92); }
+.fab.secondary {
+  bottom: calc(96px + var(--safe-bottom));
+  width: 52px; height: 52px; border-radius: 26px;
+  font-size: 20px; background: var(--bg-card);
+  box-shadow: 0 2px 8px var(--shadow);
+}
+.fab.tertiary {
+  bottom: calc(160px + var(--safe-bottom));
+  width: 52px; height: 52px; border-radius: 26px;
+  font-size: 20px; background: var(--bg-card);
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+/* Modal overlay */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: flex-end; justify-content: center; z-index: 100;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--bg-secondary); border-radius: 16px 16px 0 0;
+  width: 100%; max-width: 500px; max-height: 90vh;
+  display: flex; flex-direction: column;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+.modal-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  flex-shrink: 0;
+}
+.modal-title { font-size: 17px; font-weight: 600; }
+.modal-close { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.modal-close:active { background: var(--bg-hover); }
+.modal-body {
+  padding: 16px 20px; overflow-y: auto; flex: 1;
+}
+.modal-actions {
+  padding: 12px 20px; border-top: 1px solid var(--border);
+  display: flex; gap: 10px; flex-shrink: 0;
+}
+
+/* Form fields */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--bg-card);
+  color: var(--text-primary); font-size: 16px;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.form-textarea { resize: vertical; min-height: 60px; font-family: var(--font); }
+.form-select { appearance: auto; }
+
+/* Chips (fases selector) */
+.chips { display: flex; gap: 8px; }
+.chip {
+  padding: 8px 20px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-secondary); font-size: 14px; font-weight: 500;
+  transition: all 0.15s;
+}
+.chip.selected { border-color: var(--accent); color: var(--accent); background: rgba(88,166,255,0.1); }
+.chip:active { transform: scale(0.95); }
+
+/* Toggle */
+.toggle-group { display: flex; gap: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.toggle-option {
+  flex: 1; padding: 10px 16px; text-align: center; font-size: 14px; font-weight: 500;
+  background: var(--bg-card); color: var(--text-secondary); transition: all 0.15s;
+}
+.toggle-option.selected { background: var(--accent); color: #fff; }
+.toggle-option:active { opacity: 0.8; }
+.toggle-option + .toggle-option { border-left: 1px solid var(--border); }
+
+/* Photo grid */
+.photo-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.photo-item {
+  width: 80px; height: 80px; border-radius: var(--radius-sm); overflow: hidden;
+  position: relative; border: 1px solid var(--border);
+}
+.photo-item img { width: 100%; height: 100%; object-fit: cover; }
+.photo-delete {
+  position: absolute; top: 2px; right: 2px; width: 22px; height: 22px;
+  border-radius: 50%; background: rgba(0,0,0,0.7); color: var(--accent-red);
+  display: flex; align-items: center; justify-content: center; font-size: 12px;
+}
+.photo-add {
+  width: 80px; height: 80px; border-radius: var(--radius-sm);
+  border: 2px dashed var(--border); display: flex; align-items: center;
+  justify-content: center; font-size: 24px; color: var(--text-muted);
+}
+.photo-add:active { border-color: var(--accent); color: var(--accent); }
+
+/* Spinner */
+.spinner-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  display: none; align-items: center; justify-content: center; z-index: 200;
+}
+.spinner-overlay.active { display: flex; }
+.spinner-box {
+  background: var(--bg-card); border-radius: var(--radius);
+  padding: 32px; text-align: center;
+}
+.spinner-icon { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner-text { font-size: 14px; color: var(--text-secondary); }
+
+/* Project info card */
+.info-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+}
+.info-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; }
+.info-label { color: var(--text-secondary); }
+.info-value { color: var(--text-primary); font-weight: 500; }
+.info-notes { font-size: 13px; color: var(--text-secondary); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+/* Section title */
+.section-title {
+  font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  margin: 16px 0 8px;
+}
+
+/* Button styles */
+.btn {
+  padding: 12px 24px; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600;
+  transition: all 0.15s; text-align: center; flex: 1;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-secondary { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); }
+.btn-danger { background: var(--accent-red); color: #fff; }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 48px 24px; color: var(--text-muted);
+}
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-text { font-size: 15px; }
+
+/* Confirm dialog */
+.confirm-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: center; justify-content: center; z-index: 300;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.confirm-overlay.active { display: flex; }
+.confirm-box {
+  background: var(--bg-secondary); border-radius: var(--radius);
+  padding: 24px; max-width: 320px; width: 90%; text-align: center;
+}
+.confirm-text { font-size: 15px; margin-bottom: 20px; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-actions .btn { flex: 1; }
+
+/* Photo Viewer */
+.viewer-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+  display: none; align-items: center; justify-content: center; z-index: 400;
+}
+.viewer-overlay.active { display: flex; }
+.viewer-content {
+  position: relative; max-width: 95vw; max-height: 95vh;
+  display: flex; align-items: center; justify-content: center;
+}
+.viewer-img {
+  max-width: 100%; max-height: 90vh; border-radius: 8px;
+  object-fit: contain;
+}
+.viewer-close {
+  position: fixed; top: 16px; right: 16px; width: 44px; height: 44px;
+  border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff;
+  font-size: 24px; display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px); z-index: 10;
+}
+.viewer-close:active { background: rgba(255,255,255,0.3); }
+</style>
+</head>
+<body>
+
+<!-- SCREEN: Proyectos -->
+<div id="screen-proyectos" class="screen active">
+  <div class="header">
+    <div class="header-row">
+      <span style="font-size:24px;margin-right:4px;">⚡</span>
+      <div class="header-title">Levantamiento de Cargas</div>
+    </div>
+    <div class="header-sub" id="header-fecha"></div>
+  </div>
+  <div class="content" id="proyectos-list"></div>
+  <button type="button" class="fab" id="fab-proyecto" aria-label="Nuevo proyecto">＋</button>
+</div>
+
+<!-- SCREEN: Proyecto Detail -->
+<div id="screen-proyecto" class="screen">
+  <div class="header">
+    <div class="header-row">
+      <button class="header-back" onclick="NAV.atras()">←</button>
+      <div class="header-title" id="proyecto-title">Proyecto</div>
+    </div>
+  </div>
+  <div class="content" id="proyecto-detail"></div>
+  <button type="button" class="fab" id="fab-tablero" aria-label="Agregar tablero">＋</button>
+  <button type="button" class="fab secondary" id="fab-pdf" aria-label="Exportar PDF">📄</button>
+  <button type="button" class="fab tertiary" id="fab-compartir" aria-label="Compartir">📤</button>
+</div>
+
+<!-- SCREEN: Tablero Detail -->
+<div id="screen-tablero" class="screen">
+  <div class="header">
+    <div class="header-row">
+      <button class="header-back" onclick="NAV.atras()">←</button>
+      <div class="header-title" id="tablero-title">Tablero</div>
+    </div>
+  </div>
+  <div class="content" id="tablero-detail"></div>
+  <button type="button" class="fab" id="fab-circuito" aria-label="Agregar circuito">＋</button>
+</div>
+
+<!-- SCREEN: Circuito Detail -->
+<div id="screen-circuito" class="screen">
+  <div class="header">
+    <div class="header-row">
+      <button class="header-back" onclick="NAV.atras()">←</button>
+      <div class="header-title" id="circuito-title">Circuito</div>
+    </div>
+  </div>
+  <div class="content" id="circuito-detail"></div>
+  <button type="button" class="fab" id="fab-equipo" aria-label="Agregar equipo">＋</button>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Título</div>
+      <button class="modal-close" onclick="cerrarForm()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="cerrarForm()">Cancelar</button>
+      <button class="btn btn-primary" id="modal-save-btn">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-text" id="confirm-text">¿Estás seguro?</div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" onclick="cerrarConfirm()">No</button>
+      <button class="btn btn-danger" id="confirm-yes-btn">Sí</button>
+    </div>
+  </div>
+</div>
+
+<!-- Spinner -->
+<!-- Photo Viewer -->
+<div class="viewer-overlay" id="viewer-overlay" onclick="cerrarVisor()">
+  <div class="viewer-content" onclick="event.stopPropagation()">
+    <button class="viewer-close" onclick="cerrarVisor()">✕</button>
+    <img id="viewer-img" class="viewer-img" src="" alt="Foto">
+  </div>
+</div>
+
+<div class="spinner-overlay" id="spinner-overlay">
+  <div class="spinner-box">
+    <div class="spinner-icon"></div>
+    <div class="spinner-text" id="spinner-text">Cargando...</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================
+// INDEXEDDB
+// ============================================================
+const DB_NAME = 'LevantamientoCargasDB';
+const DB_VERSION = 2;
+
+function uuid() {
+  // crypto.randomUUID() no funciona en HTTP, usamos alternativa manual
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function abrirDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      // Limpiar stores existentes al cambiar versión (elimina datos corruptos)
+      ['equipos', 'circuitos', 'tableros', 'proyectos'].forEach(s => {
+        if (db.objectStoreNames.contains(s)) db.deleteObjectStore(s);
+      });
+      // Crear stores frescos
+      const p = db.createObjectStore('proyectos', { keyPath: 'id' });
+      p.createIndex('fecha', 'fecha', { unique: false });
+      const t = db.createObjectStore('tableros', { keyPath: 'id' });
+      t.createIndex('proyectoId', 'proyectoId', { unique: false });
+      const c = db.createObjectStore('circuitos', { keyPath: 'id' });
+      c.createIndex('tableroId', 'tableroId', { unique: false });
+      const e2 = db.createObjectStore('equipos', { keyPath: 'id' });
+      e2.createIndex('circuitoId', 'circuitoId', { unique: false });
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function opDB(storeName, mode) {
+  return new Promise((resolve, reject) => {
+    const tx = window._db.transaction(storeName, mode);
+    const store = tx.objectStore(storeName);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+    resolve({ store, tx: () => new Promise(r => tx.oncomplete = () => r()) });
+  });
+}
+
+async function crear(storeName, datos) {
+  const db = window._db;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.add(datos);
+    tx.oncomplete = () => resolve(datos);
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function listar(storeName, indexName, valor) {
+  const db = window._db;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    let req;
+    if (indexName && valor !== undefined) {
+      const idx = store.index(indexName);
+      req = idx.getAll(valor);
+    } else {
+      req = store.getAll();
+    }
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function obtener(storeName, id) {
+  const db = window._db;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function actualizar(storeName, datos) {
+  const db = window._db;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.put(datos);
+    tx.oncomplete = () => resolve(datos);
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function eliminar(storeName, id) {
+  const db = window._db;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function eliminarCascada(items, childStore, indexName) {
+  for (const item of items) {
+    const children = await listar(childStore, indexName, item.id);
+    for (const child of children) {
+      const grandchildren = await listar('equipos', 'circuitoId', child.id);
+      for (const g of grandchildren) await eliminar('equipos', g.id);
+      await eliminar('circuitos', child.id);
+    }
+    await eliminar(item._store, item.id);
+  }
+}
+
+// ============================================================
+// NAVEGACIÓN
+// ============================================================
+const NAV = {
+  historial: [],
+  ir(pantalla, params) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById(`screen-${pantalla}`);
+    if (el) el.classList.add('active');
+    this.historial.push({ pantalla, params });
+    const fn = renderMap[pantalla];
+    if (fn) fn(params);
+  },
+  atras() {
+    if (this.historial.length > 1) {
+      this.historial.pop();
+      const ant = this.historial[this.historial.length - 1];
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const el = document.getElementById(`screen-${ant.pantalla}`);
+      if (el) el.classList.add('active');
+      const fn = renderMap[ant.pantalla];
+      if (fn) fn(ant.params);
+    }
+  },
+  currentScreen() {
+    return this.historial[this.historial.length - 1] || {};
+  }
+};
+
+// ============================================================
+// SPINNER
+// ============================================================
+function mostrarSpinner(texto) {
+  document.getElementById('spinner-text').textContent = texto || 'Cargando...';
+  document.getElementById('spinner-overlay').classList.add('active');
+}
+function ocultarSpinner() {
+  document.getElementById('spinner-overlay').classList.remove('active');
+}
+
+// ============================================================
+// CONFIRM
+// ============================================================
+let _confirmCallback = null;
+function mostrarConfirm(texto, callback) {
+  document.getElementById('confirm-text').textContent = texto;
+  document.getElementById('confirm-overlay').classList.add('active');
+  _confirmCallback = callback;
+}
+function cerrarConfirm() {
+  document.getElementById('confirm-overlay').classList.remove('active');
+  _confirmCallback = null;
+}
+document.getElementById('confirm-yes-btn').addEventListener('click', () => {
+  document.getElementById('confirm-overlay').classList.remove('active');
+  if (_confirmCallback) _confirmCallback();
+  _confirmCallback = null;
+});
+
+// ============================================================
+// FORM STATE
+// ============================================================
+let _formState = {
+  tipo: null,
+  datos: null,
+  parentId: null,
+  fotos: []
+};
+
+// ============================================================
+// UTILIDADES
+// ============================================================
+function hoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+    String(d.getMonth()+1).padStart(2,'0') + '-' +
+    String(d.getDate()).padStart(2,'0');
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderFotos(fotos) {
+  if (!fotos || fotos.length === 0) return '';
+  window._fotosActuales = fotos;
+  return fotos.map((f, i) =>
+    `<div class="photo-item" onclick="verFoto(${i})"><img src="${f}" alt="Foto"><button class="photo-delete" onclick="event.stopPropagation();eliminarFoto(${i})">✕</button></div>`
+  ).join('');
+}
+
+function verFoto(idx) {
+  const arr = window._fotosActuales;
+  if (!arr || !arr[idx]) return;
+  document.getElementById('viewer-img').src = arr[idx];
+  document.getElementById('viewer-overlay').classList.add('active');
+}
+function cerrarVisor() {
+  document.getElementById('viewer-overlay').classList.remove('active');
+}
+
+// ============================================================
+// RENDER MAP
+// ============================================================
+const renderMap = {
+  proyectos: renderProyectos,
+  proyecto: (p) => renderProyecto(p.id),
+  tablero: (p) => renderTablero(p.id),
+  circuito: (p) => renderCircuito(p.id)
+};
+
+// ============================================================
+// RENDER: PROYECTOS
+// ============================================================
+async function renderProyectos() {
+  const container = document.getElementById('proyectos-list');
+  document.getElementById('header-fecha').textContent = hoy();
+  // El FAB siempre debe funcionar, haya o no proyectos
+  document.getElementById('fab-proyecto').onclick = () => {
+    console.log('FAB click!');
+    abrirForm('proyecto');
+  };
+  try {
+    const proyectos = await listar('proyectos');
+    if (proyectos.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-text">No hay proyectos aún.<br>Tocá + para crear uno.</div>
+        </div>`;
+      return;
+    }
+    let html = '';
+    for (const p of proyectos) {
+      const tableros = await listar('tableros', 'proyectoId', p.id);
+      html += `
+        <div class="card" onclick="NAV.ir('proyecto',{id:'${p.id}'})">
+          <div class="card-header">
+            <div>
+              <div class="card-name">${escapeHtml(p.nombre)}</div>
+              <div class="card-details">📅 ${escapeHtml(p.fecha)} · ${tableros.length} tablero(s)</div>
+            </div>
+            <div class="card-actions">
+              <button onclick="event.stopPropagation();editarProyecto('${p.id}')">✏️</button>
+              <button onclick="event.stopPropagation();eliminarProyecto('${p.id}')">🗑️</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    container.innerHTML = html;
+  } catch(e) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-text">Error al cargar: ${e.message}</div></div>`;
+  }
+}
+
+// ============================================================
+// RENDER: PROYECTO DETAIL
+// ============================================================
+async function renderProyecto(proyectoId) {
+  const container = document.getElementById('proyecto-detail');
+  try {
+    const p = await obtener('proyectos', proyectoId);
+    if (!p) { container.innerHTML = '<div class="empty-state"><div class="empty-text">Proyecto no encontrado</div></div>'; return; }
+    document.getElementById('proyecto-title').textContent = p.nombre;
+
+    const tableros = await listar('tableros', 'proyectoId', proyectoId);
+    let html = `
+      <div class="info-card">
+        <div class="info-row"><span class="info-label">Sitio</span><span class="info-value">${escapeHtml(p.nombre)}</span></div>
+        <div class="info-row"><span class="info-label">Fecha</span><span class="info-value">${escapeHtml(p.fecha)}</span></div>
+        ${p.notas ? `<div class="info-notes">📝 ${escapeHtml(p.notas)}</div>` : ''}
+      </div>
+      <div class="section-title">Tableros (${tableros.length})</div>`;
+
+    if (tableros.length === 0) {
+      html += `<div class="empty-state"><div class="empty-text">Sin tableros aún.<br>Tocá + para agregar uno.</div></div>`;
+    } else {
+      for (const t of tableros) {
+        const circuitos = await listar('circuitos', 'tableroId', t.id);
+        const badgeInst = 'badge-blue';
+        html += `
+          <div class="card" onclick="NAV.ir('tablero',{id:'${t.id}'})">
+            <div class="card-header">
+              <div>
+                <div class="card-name">${escapeHtml(t.nombre)}</div>
+                <div class="card-details">
+                  <span class="badge ${badgeInst}">${escapeHtml(t.tipoInstalacion)}</span>
+                  ${t.tensionAlimentacion ? `<span class="badge badge-blue">${escapeHtml(t.tensionAlimentacion)}</span>` : ''}
+                  ${t.tieneTierra ? '<span class="badge badge-green">Con tierra</span>' : '<span class="badge badge-red">Sin tierra</span>'}
+                  · ${circuitos.length} circuito(s)
+                </div>
+                ${t.notas ? `<div class="card-details" style="margin-top:4px">📝 ${escapeHtml(t.notas)}</div>` : ''}
+              </div>
+              <div class="card-actions">
+                <button onclick="event.stopPropagation();editarTablero('${t.id}')">✏️</button>
+                <button onclick="event.stopPropagation();eliminarTablero('${t.id}','${escapeHtml(t.nombre)}')">🗑️</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    container.innerHTML = html;
+
+    // Configurar FABs
+    document.getElementById('fab-tablero').onclick = () => abrirForm('tablero', null, proyectoId);
+    document.getElementById('fab-pdf').onclick = () => exportarPDF(proyectoId);
+    document.getElementById('fab-compartir').onclick = () => exportarPDF(proyectoId, true);
+
+    window._proyectoActual = proyectoId;
+  } catch(e) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-text">Error: ${e.message}</div></div>`;
+  }
+}
+
+// ============================================================
+// RENDER: TABLERO DETAIL
+// ============================================================
+async function renderTablero(tableroId) {
+  const container = document.getElementById('tablero-detail');
+  try {
+    const t = await obtener('tableros', tableroId);
+    if (!t) { container.innerHTML = '<div class="empty-state"><div class="empty-text">Tablero no encontrado</div></div>'; return; }
+    document.getElementById('tablero-title').textContent = t.nombre;
+
+    const circuitos = await listar('circuitos', 'tableroId', tableroId);
+    const badgeInst = 'badge-blue';
+
+    let html = `
+      <div class="info-card">
+        <div class="info-row">
+          <span class="info-label">Instalación</span>
+          <span class="info-value"><span class="badge ${badgeInst}">${escapeHtml(t.tipoInstalacion)}</span></span>
+        </div>
+        ${t.tensionAlimentacion ? `<div class="info-row"><span class="info-label">Alimentación</span><span class="info-value"><span class="badge badge-blue">${escapeHtml(t.tensionAlimentacion)}</span></span></div>` : ''}
+        <div class="info-row">
+          <span class="info-label">Tierra</span>
+          <span class="info-value">${t.tieneTierra ? '✅ Sí' : '❌ No'}</span>
+        </div>
+        ${t.notas ? `<div class="info-notes">📝 ${escapeHtml(t.notas)}</div>` : ''}
+        ${t.fotos && t.fotos.length > 0 ? `<div class="photo-grid">${renderFotos(t.fotos)}</div>` : ''}
+      </div>
+      <div class="section-title">Circuitos (${circuitos.length})</div>`;
+
+    if (circuitos.length === 0) {
+      html += `<div class="empty-state"><div class="empty-text">Sin circuitos aún.<br>Tocá + para agregar uno.</div></div>`;
+    } else {
+      for (const c of circuitos) {
+        const equipos = await listar('equipos', 'circuitoId', c.id);
+        const checklist = renderChecklist(c);
+        const todosOk = checklist.every(ch => ch.ok);
+        // Si el circuito no tiene nominal, sumar desde equipos
+        let nomDisplay = c.nominal;
+        if (!nomDisplay && equipos.length > 0) {
+          nomDisplay = equipos.reduce((s, e) => s + (e.nominal || 0), 0);
+        }
+
+        html += `
+          <div class="card" onclick="NAV.ir('circuito',{id:'${c.id}'})">
+            <div class="card-header">
+              <div>
+                <div class="card-name">${escapeHtml(c.nombre)}</div>
+                <div class="card-details">
+                  ${c.voltaje ? c.voltaje + 'V' : '—V'} ·
+                  ${nomDisplay ? nomDisplay + 'A nom' : '— nom'} ·
+                  ${c.pico ? c.pico + 'A pico' : '— pico'} ·
+                  ${c.fases || '—φ'}
+                </div>
+                <div class="card-badges">
+                  ${c.esCritica ? '<span class="badge badge-red">Crítica</span>' : '<span class="badge badge-blue">No crítica</span>'}
+                  ${todosOk ? '<span class="badge badge-green">🟢 Completo</span>' :
+                    `<span class="badge badge-red">🔴 Falta: ${checklist.filter(ch=>!ch.ok).map(ch=>ch.campo).join(', ')}</span>`}
+                </div>
+                <div class="checklist">
+                  ${checklist.map(ch =>
+                    `<span class="check-item ${ch.ok ? 'ok' : 'missing'}">${ch.ok ? '✅' : '❌'} ${ch.campo}</span>`
+                  ).join('')}
+                </div>
+                <div class="sub-count">▶ ${equipos.length} equipo(s)</div>
+                ${c.fotos && c.fotos.length > 0 ? `<div class="card-details" style="margin-top:4px">📸 ${c.fotos.length} foto(s)</div>` : ''}
+              </div>
+              <div class="card-actions">
+                <button onclick="event.stopPropagation();editarCircuito('${c.id}')">✏️</button>
+                <button onclick="event.stopPropagation();eliminarCircuito('${c.id}','${escapeHtml(c.nombre)}')">🗑️</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    container.innerHTML = html;
+    document.getElementById('fab-circuito').onclick = () => abrirForm('circuito', null, tableroId);
+    window._tableroActual = tableroId;
+  } catch(e) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-text">Error: ${e.message}</div></div>`;
+  }
+}
+
+// ============================================================
+// RENDER: CIRCUITO DETAIL
+// ============================================================
+async function renderCircuito(circuitoId) {
+  const container = document.getElementById('circuito-detail');
+  try {
+    const c = await obtener('circuitos', circuitoId);
+    if (!c) { container.innerHTML = '<div class="empty-state"><div class="empty-text">Circuito no encontrado</div></div>'; return; }
+    document.getElementById('circuito-title').textContent = c.nombre;
+
+    const equipos = await listar('equipos', 'circuitoId', circuitoId);
+    const checklist = renderChecklist(c);
+    let nomDisplay = c.nominal;
+    if (!nomDisplay && equipos.length > 0) {
+      nomDisplay = equipos.reduce((s, e) => s + (e.nominal || 0), 0);
+    }
+
+    let html = `
+      <div class="info-card" style="cursor:pointer" onclick="editarCircuito('${circuitoId}')">
+        <div class="info-row"><span class="info-label">Tensión</span><span class="info-value">${c.voltaje ? c.voltaje + ' V' : '—'}</span></div>
+        <div class="info-row"><span class="info-label">I Nominal</span><span class="info-value">${nomDisplay ? nomDisplay + ' A' : '—'}</span></div>
+        <div class="info-row"><span class="info-label">I Pico</span><span class="info-value">${c.pico ? c.pico + ' A' : '—'}</span></div>
+        <div class="info-row"><span class="info-label">Fases</span><span class="info-value">${c.fases || '—'}</span></div>
+        <div class="info-row"><span class="info-label">Crítica</span><span class="info-value">${c.esCritica ? '✅ Sí' : '❌ No'}</span></div>
+        ${c.notas ? `<div class="info-notes">📝 ${escapeHtml(c.notas)}</div>` : ''}
+        <div class="checklist" style="margin-top:8px">
+          ${checklist.map(ch =>
+            `<span class="check-item ${ch.ok ? 'ok' : 'missing'}">${ch.ok ? '✅' : '❌'} ${ch.campo}</span>`
+          ).join('')}
+        </div>
+        ${c.fotos && c.fotos.length > 0 ? `<div class="photo-grid" style="margin-top:8px">${renderFotos(c.fotos)}</div>` : ''}
+        <div style="text-align:center;margin-top:8px;font-size:12px;color:var(--text-muted)">✏️ Tocar para editar</div>
+      </div>
+      <div class="section-title">Equipos (${equipos.length})</div>`;
+
+    if (equipos.length === 0) {
+      html += `<div class="empty-state"><div class="empty-text">Sin equipos aún.<br>Tocá + para agregar uno.</div></div>`;
+    } else {
+      for (const eq of equipos) {
+        html += `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-name">${escapeHtml(eq.nombre)}</div>
+                <div class="card-details">
+                  ${eq.nominal ? eq.nominal + 'A nom' : '— nom'} ·
+                  ${eq.pico ? eq.pico + 'A pico' : '— pico'}
+                </div>
+                ${eq.notas ? `<div class="card-details">📝 ${escapeHtml(eq.notas)}</div>` : ''}
+                ${eq.fotos && eq.fotos.length > 0 ? `<div class="card-details">📸 ${eq.fotos.length} foto(s)</div>` : ''}
+              </div>
+              <div class="card-actions">
+                <button onclick="event.stopPropagation();editarEquipo('${eq.id}')">✏️</button>
+                <button onclick="event.stopPropagation();eliminarEquipo('${eq.id}','${escapeHtml(eq.nombre)}')">🗑️</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    container.innerHTML = html;
+    document.getElementById('fab-equipo').onclick = () => abrirForm('equipo', null, circuitoId);
+    window._circuitoActual = circuitoId;
+  } catch(e) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-text">Error: ${e.message}</div></div>`;
+  }
+}
+
+// ============================================================
+// CHECKLIST
+// ============================================================
+function renderChecklist(c) {
+  const checks = [
+    { campo: 'Tensión (V)', ok: c.voltaje > 0 },
+    { campo: 'I Nominal', ok: true }, // opcional, se auto-suma desde equipos
+    { campo: 'I Pico', ok: true }, // opcional
+    { campo: 'Fases', ok: !!c.fases },
+    { campo: 'Crítica', ok: c.esCritica !== undefined && c.esCritica !== null }
+  ];
+  return checks;
+}
+
+// ============================================================
+// PROJECT CRUD
+// ============================================================
+async function editarProyecto(id) {
+  const p = await obtener('proyectos', id);
+  if (p) abrirForm('proyecto', p);
+}
+async function eliminarProyecto(id) {
+  const p = await obtener('proyectos', id);
+  if (!p) return;
+  mostrarConfirm(`¿Eliminar proyecto "${p.nombre}"?\nSe eliminarán todos sus tableros, circuitos y equipos.`, async () => {
+    const tableros = await listar('tableros', 'proyectoId', id);
+    for (const t of tableros) {
+      const circuitos = await listar('circuitos', 'tableroId', t.id);
+      for (const c of circuitos) {
+        const equipos = await listar('equipos', 'circuitoId', c.id);
+        for (const e of equipos) await eliminar('equipos', e.id);
+        await eliminar('circuitos', c.id);
+      }
+      await eliminar('tableros', t.id);
+    }
+    await eliminar('proyectos', id);
+    renderProyectos();
+  });
+}
+
+// ============================================================
+// TABLERO CRUD
+// ============================================================
+async function editarTablero(id) {
+  const t = await obtener('tableros', id);
+  if (t) abrirForm('tablero', t);
+}
+async function eliminarTablero(id, nombre) {
+  mostrarConfirm(`¿Eliminar tablero "${nombre}"?\nSe eliminarán todos sus circuitos y equipos.`, async () => {
+    const circuitos = await listar('circuitos', 'tableroId', id);
+    for (const c of circuitos) {
+      const equipos = await listar('equipos', 'circuitoId', c.id);
+      for (const e of equipos) await eliminar('equipos', e.id);
+      await eliminar('circuitos', c.id);
+    }
+    await eliminar('tableros', id);
+    const nav = NAV.currentScreen();
+    if (nav.pantalla === 'proyecto' && nav.params) {
+      renderProyecto(nav.params.id);
+    }
+  });
+}
+
+// ============================================================
+// CIRCUITO CRUD
+// ============================================================
+async function editarCircuito(id) {
+  const c = await obtener('circuitos', id);
+  if (c) abrirForm('circuito', c);
+}
+async function eliminarCircuito(id, nombre) {
+  mostrarConfirm(`¿Eliminar circuito "${nombre}"?\nSe eliminarán también sus equipos.`, async () => {
+    const equipos = await listar('equipos', 'circuitoId', id);
+    for (const e of equipos) await eliminar('equipos', e.id);
+    await eliminar('circuitos', id);
+    const nav = NAV.currentScreen();
+    if (nav.pantalla === 'tablero' && nav.params) {
+      renderTablero(nav.params.id);
+    }
+  });
+}
+
+// ============================================================
+// EQUIPO CRUD
+// ============================================================
+async function editarEquipo(id) {
+  const e = await obtener('equipos', id);
+  if (e) abrirForm('equipo', e);
+}
+async function eliminarEquipo(id, nombre) {
+  mostrarConfirm(`¿Eliminar equipo "${nombre}"?`, async () => {
+    await eliminar('equipos', id);
+    const nav = NAV.currentScreen();
+    if (nav.pantalla === 'circuito' && nav.params) {
+      renderCircuito(nav.params.id);
+    }
+  });
+}
+
+// ============================================================
+// FORMULARIOS
+// ============================================================
+function cerrarForm() {
+  document.getElementById('modal-overlay').classList.remove('active');
+  _formState = { tipo: null, datos: null, parentId: null, fotos: [] };
+}
+
+function abrirForm(tipo, datos, parentId) {
+  _formState = { tipo, datos, parentId: parentId || null, fotos: datos && datos.fotos ? [...datos.fotos] : [] };
+
+  const titleMap = {
+    proyecto: 'Proyecto',
+    tablero: 'Tablero',
+    circuito: 'Circuito',
+    equipo: 'Equipo'
+  };
+  const modo = datos ? 'Editar' : 'Nuevo';
+  document.getElementById('modal-title').textContent = `${modo} ${titleMap[tipo]}`;
+
+  let bodyHtml = '';
+  if (tipo === 'proyecto') {
+    bodyHtml = `
+      <div class="form-group">
+        <label class="form-label">Nombre del proyecto / sitio *</label>
+        <input class="form-input" id="f-nombre" value="${escapeHtml(datos ? datos.nombre : '')}" placeholder="Ej: Galpón ElectroTaller">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fecha</label>
+        <input class="form-input" id="f-fecha" type="date" value="${datos ? datos.fecha : hoy()}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notas / Observaciones del cliente</label>
+        <textarea class="form-textarea" id="f-notas" placeholder="Ej: Cliente mencionó que..." rows="3">${escapeHtml(datos ? datos.notas : '')}</textarea>
+      </div>`;
+  } else if (tipo === 'tablero') {
+    const inst = datos ? datos.tipoInstalacion : '1φ';
+    const volts = datos ? datos.tensionAlimentacion : '220V';
+    const tierra = datos ? datos.tieneTierra : true;
+    bodyHtml = `
+      <div class="form-group">
+        <label class="form-label">Nombre del tablero *</label>
+        <input class="form-input" id="f-nombre" value="${escapeHtml(datos ? datos.nombre : '')}" placeholder="Ej: Tablero General">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fases</label>
+        <div class="chips" id="inst-chips">
+          <div class="chip ${inst === '1φ' ? 'selected' : ''}" data-val="1φ" onclick="selectChip(this,'inst-chips')">1φ</div>
+          <div class="chip ${inst === '2φ' ? 'selected' : ''}" data-val="2φ" onclick="selectChip(this,'inst-chips')">2φ</div>
+          <div class="chip ${inst === '3φ' ? 'selected' : ''}" data-val="3φ" onclick="selectChip(this,'inst-chips')">3φ</div>
+          <div class="chip ${inst === '1φ+3φ' ? 'selected' : ''}" data-val="1φ+3φ" onclick="selectChip(this,'inst-chips')">1φ+3φ</div>
+        </div>
+        <input type="hidden" id="f-instalacion" value="${inst}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alimentación</label>
+        <div class="chips" id="talim-chips">
+          <div class="chip ${volts === '110V' ? 'selected' : ''}" data-val="110V" onclick="selectChip(this,'talim-chips')">110V</div>
+          <div class="chip ${volts === '220V' ? 'selected' : ''}" data-val="220V" onclick="selectChip(this,'talim-chips')">220V</div>
+          <div class="chip ${volts === '110/220V' ? 'selected' : ''}" data-val="110/220V" onclick="selectChip(this,'talim-chips')">110/220V</div>
+        </div>
+        <input type="hidden" id="f-talim" value="${volts}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">¿Cuenta con tierra física?</label>
+        <div class="toggle-group">
+          <div class="toggle-option ${tierra ? 'selected' : ''}" data-val="true" onclick="selectToggle(this)">Sí</div>
+          <div class="toggle-option ${!tierra ? 'selected' : ''}" data-val="false" onclick="selectToggle(this)">No</div>
+        </div>
+        <input type="hidden" id="f-tierra" value="${tierra}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notas</label>
+        <textarea class="form-textarea" id="f-notas" placeholder="Ej: Tablero principal en la entrada" rows="2">${escapeHtml(datos ? datos.notas : '')}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fotos</label>
+        <div class="photo-grid" id="foto-grid">
+          ${renderFotos(_formState.fotos)}
+          <div class="photo-add" onclick="agregarFoto()">＋</div>
+        </div>
+      </div>`;
+  } else if (tipo === 'circuito') {
+    const fases = datos ? datos.fases : '';
+    const critica = datos ? datos.esCritica : false;
+    bodyHtml = `
+      <div class="form-group">
+        <label class="form-label">Nombre del circuito *</label>
+        <input class="form-input" id="f-nombre" value="${escapeHtml(datos ? datos.nombre : '')}" placeholder="Ej: Iluminación General">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tensión (V)</label>
+        <div class="chips" id="voltaje-chips">
+          <div class="chip ${datos && datos.voltaje === 110 ? 'selected' : ''}" data-val="110" onclick="selectChip(this,'voltaje-chips')">110V</div>
+          <div class="chip ${datos && datos.voltaje === 220 ? 'selected' : ''}" data-val="220" onclick="selectChip(this,'voltaje-chips')">220V</div>
+        </div>
+        <input type="hidden" id="f-voltaje" value="${datos && datos.voltaje ? datos.voltaje : ''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">I Nominal (A)</label>
+        <input class="form-input" id="f-nominal" type="number" step="0.1" value="${datos && datos.nominal ? datos.nominal : ''}" placeholder="Corriente de régimen">
+      </div>
+      <div class="form-group">
+        <label class="form-label">I Pico / Arranque (A)</label>
+        <input class="form-input" id="f-pico" type="number" step="0.1" value="${datos && datos.pico ? datos.pico : ''}" placeholder="Corriente de arranque o pico">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fases</label>
+        <div class="chips" id="fases-chips">
+          <div class="chip ${fases === '1φ' ? 'selected' : ''}" data-val="1φ" onclick="selectChip(this,'fases-chips')">1φ</div>
+          <div class="chip ${fases === '2φ' ? 'selected' : ''}" data-val="2φ" onclick="selectChip(this,'fases-chips')">2φ</div>
+          <div class="chip ${fases === '3φ' ? 'selected' : ''}" data-val="3φ" onclick="selectChip(this,'fases-chips')">3φ</div>
+        </div>
+        <input type="hidden" id="f-fases" value="${fases}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Carga Crítica (debe respaldarse con inversor)</label>
+        <div class="toggle-group">
+          <div class="toggle-option ${critica === true ? 'selected' : ''}" data-val="true" onclick="selectToggle(this)">Sí</div>
+          <div class="toggle-option ${critica === false ? 'selected' : ''}" data-val="false" onclick="selectToggle(this)">No</div>
+        </div>
+        <input type="hidden" id="f-critica" value="${critica}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notas</label>
+        <textarea class="form-textarea" id="f-notas" placeholder="Ej: Alumbrado de toda el área de producción" rows="2">${escapeHtml(datos ? datos.notas : '')}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fotos</label>
+        <div class="photo-grid" id="foto-grid">
+          ${renderFotos(_formState.fotos)}
+          <div class="photo-add" onclick="agregarFoto()">＋</div>
+        </div>
+      </div>`;
+  } else if (tipo === 'equipo') {
+    bodyHtml = `
+      <div class="form-group">
+        <label class="form-label">Nombre del equipo *</label>
+        <input class="form-input" id="f-nombre" value="${escapeHtml(datos ? datos.nombre : '')}" placeholder="Ej: Compresor, Motor, A/A...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">I Nominal (A)</label>
+        <input class="form-input" id="f-nominal" type="number" step="0.1" value="${datos && datos.nominal ? datos.nominal : ''}" placeholder="Corriente de régimen">
+      </div>
+      <div class="form-group">
+        <label class="form-label">I Pico / Arranque (A)</label>
+        <input class="form-input" id="f-pico" type="number" step="0.1" value="${datos && datos.pico ? datos.pico : ''}" placeholder="Corriente de arranque">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notas</label>
+        <textarea class="form-textarea" id="f-notas" placeholder="Ej: Marca X, modelo Y, 3 HP" rows="2">${escapeHtml(datos ? datos.notas : '')}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fotos (placa del equipo)</label>
+        <div class="photo-grid" id="foto-grid">
+          ${renderFotos(_formState.fotos)}
+          <div class="photo-add" onclick="agregarFoto()">＋</div>
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('modal-body').innerHTML = bodyHtml;
+  document.getElementById('modal-body').scrollTop = 0;
+  document.querySelector('.modal').scrollTop = 0;
+  document.getElementById('modal-overlay').scrollTop = 0;
+  document.getElementById('modal-overlay').classList.add('active');
+
+  // Configurar botón guardar
+  document.getElementById('modal-save-btn').onclick = () => guardarForm(tipo);
+}
+
+// ============================================================
+// FORM HELPERS
+// ============================================================
+function selectChip(el, groupId) {
+  document.querySelectorAll(`#${groupId} .chip`).forEach(ch => ch.classList.remove('selected'));
+  el.classList.add('selected');
+  const hidden = el.closest('.form-group').querySelector('input[type="hidden"]');
+  if (hidden) hidden.value = el.dataset.val;
+}
+function selectToggle(el) {
+  const parent = el.closest('.toggle-group');
+  parent.querySelectorAll('.toggle-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  const hidden = parent.parentElement.querySelector('input[type="hidden"]');
+  if (hidden) hidden.value = el.dataset.val;
+}
+
+// ============================================================
+// FOTOS
+// ============================================================
+function agregarFoto() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.capture = 'environment';
+  input.style.display = 'none';
+  document.body.appendChild(input);
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) { document.body.removeChild(input); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      // Redimensionar la imagen antes de guardar para ahorrar espacio
+      const img = new Image();
+      img.onload = () => {
+        const MAX_W = 800;
+        let w = img.width, h = img.height;
+        if (w > MAX_W) { h = h * MAX_W / w; w = MAX_W; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const resized = canvas.toDataURL('image/jpeg', 0.7);
+        _formState.fotos.push(resized);
+        actualizarGridFotos();
+        document.body.removeChild(input);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  input.click();
+}
+
+function eliminarFoto(idx) {
+  _formState.fotos.splice(idx, 1);
+  actualizarGridFotos();
+}
+
+function actualizarGridFotos() {
+  const grid = document.getElementById('foto-grid');
+  if (!grid) return;
+  grid.innerHTML = renderFotos(_formState.fotos) +
+    '<div class="photo-add" onclick="agregarFoto()">＋</div>';
+}
+
+// ============================================================
+// GUARDAR FORM
+// ============================================================
+async function guardarForm(tipo) {
+  const getVal = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value : '';
+  };
+
+  try {
+    let result;
+    if (tipo === 'proyecto') {
+      const nombre = getVal('f-nombre').trim();
+      if (!nombre) { alert('El nombre del proyecto es obligatorio'); return; }
+      const data = {
+        nombre,
+        fecha: getVal('f-fecha') || hoy(),
+        notas: getVal('f-notas').trim()
+      };
+      if (_formState.datos) {
+        data.id = _formState.datos.id;
+        data.createdAt = _formState.datos.createdAt;
+        result = await actualizar('proyectos', data);
+      } else {
+        data.id = uuid();
+        data.createdAt = new Date().toISOString();
+        result = await crear('proyectos', data);
+      }
+    } else if (tipo === 'tablero') {
+      const nombre = getVal('f-nombre').trim();
+      if (!nombre) { alert('El nombre del tablero es obligatorio'); return; }
+      const data = {
+        nombre,
+        tipoInstalacion: getVal('f-instalacion'),
+        tensionAlimentacion: getVal('f-talim'),
+        tieneTierra: getVal('f-tierra') === 'true',
+        notas: getVal('f-notas').trim(),
+        fotos: _formState.fotos
+      };
+      if (_formState.datos) {
+        data.id = _formState.datos.id;
+        data.proyectoId = _formState.datos.proyectoId;
+        data.createdAt = _formState.datos.createdAt;
+        result = await actualizar('tableros', data);
+      } else {
+        data.id = uuid();
+        data.proyectoId = _formState.parentId || window._proyectoActual;
+        data.createdAt = new Date().toISOString();
+        result = await crear('tableros', data);
+      }
+    } else if (tipo === 'circuito') {
+      const nombre = getVal('f-nombre').trim();
+      if (!nombre) { alert('El nombre del circuito es obligatorio'); return; }
+      const voltaje = parseFloat(getVal('f-voltaje')) || 0;
+      let nominal = parseFloat(getVal('f-nominal')) || 0;
+      const pico = parseFloat(getVal('f-pico')) || 0;
+      const fases = getVal('f-fases');
+      const esCritica = getVal('f-critica') === 'true';
+
+      // Si el nominal del circuito está vacío, calcular desde equipos
+      if (nominal === 0) {
+        const parentId = _formState.datos ? _formState.datos.id : null;
+        if (parentId) {
+          const equipos = await listar('equipos', 'circuitoId', parentId);
+          if (equipos.length > 0) {
+            nominal = equipos.reduce((sum, eq) => sum + (eq.nominal || 0), 0);
+          }
+        }
+      }
+
+      const data = {
+        nombre,
+        voltaje, nominal, pico, fases, esCritica,
+        notas: getVal('f-notas').trim(),
+        fotos: _formState.fotos
+      };
+      if (_formState.datos) {
+        data.id = _formState.datos.id;
+        data.tableroId = _formState.datos.tableroId;
+        data.createdAt = _formState.datos.createdAt;
+        result = await actualizar('circuitos', data);
+      } else {
+        data.id = uuid();
+        data.tableroId = _formState.parentId || window._tableroActual;
+        data.createdAt = new Date().toISOString();
+        result = await crear('circuitos', data);
+      }
+    } else if (tipo === 'equipo') {
+      const nombre = getVal('f-nombre').trim();
+      if (!nombre) { alert('El nombre del equipo es obligatorio'); return; }
+      const nominal = parseFloat(getVal('f-nominal')) || 0;
+      const pico = parseFloat(getVal('f-pico')) || 0;
+      const data = {
+        nombre, nominal, pico,
+        notas: getVal('f-notas').trim(),
+        fotos: _formState.fotos
+      };
+      if (_formState.datos) {
+        data.id = _formState.datos.id;
+        data.circuitoId = _formState.datos.circuitoId;
+        data.createdAt = _formState.datos.createdAt;
+        result = await actualizar('equipos', data);
+      } else {
+        data.id = uuid();
+        data.circuitoId = _formState.parentId || window._circuitoActual;
+        data.createdAt = new Date().toISOString();
+        result = await crear('equipos', data);
+      }
+    }
+
+    cerrarForm();
+    // Re-renderizar pantalla actual
+    const nav = NAV.currentScreen();
+    if (nav.pantalla && nav.params) {
+      const fn = renderMap[nav.pantalla];
+      if (fn) fn(nav.params);
+    } else if (nav.pantalla === 'proyectos') {
+      renderProyectos();
+    }
+  } catch(e) {
+    if (e.name === 'QuotaExceededError' || e.name === 'AbortError') {
+      alert('⚠️ Memoria del navegador llena. Las fotos son muy grandes o hay muchos datos.\n\n' +
+        'Soluciones:\n' +
+        '1. Eliminá fotos que no necesites\n' +
+        '2. Borrá proyectos viejos\n' +
+        '3. En Chrome: 3 puntitos → Configuración → Borrar datos del sitio');
+    } else {
+      alert('Error al guardar: ' + e.message);
+    }
+  }
+}
+
+// ============================================================
+// PDF EXPORT (carga dinámica de jsPDF para no bloquear la app)
+// ============================================================
+async function cargarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return true;
+  return new Promise((resolve) => {
+    const s1 = document.createElement('script');
+    s1.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s1.onload = () => {
+      const s2 = document.createElement('script');
+      s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+      s2.onload = () => resolve(true);
+      s2.onerror = () => resolve(false);
+      document.head.appendChild(s2);
+    };
+    s1.onerror = () => resolve(false);
+    document.head.appendChild(s1);
+  });
+}
+
+async function generarPDF(proyectoId) {
+  const ok = await cargarJsPDF();
+  if (!ok) throw new Error('No se pudo cargar la librería PDF. Verifica tu conexión a internet la primera vez.');
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF('p', 'mm', 'a4');
+
+  const proyecto = await obtener('proyectos', proyectoId);
+  if (!proyecto) throw new Error('Proyecto no encontrado');
+  const tableros = await listar('tableros', 'proyectoId', proyectoId);
+
+  // Encabezado
+  doc.setFontSize(18);
+  doc.setTextColor(26, 31, 46);
+  doc.text('Informe de Levantamiento de Cargas Eléctricas', 14, 20);
+
+  doc.setFontSize(10);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Proyecto: ${proyecto.nombre}`, 14, 30);
+  doc.text(`Sitio: ${proyecto.nombre}`, 14, 36);
+  doc.text(`Fecha: ${proyecto.fecha}`, 14, 42);
+
+  if (proyecto.notas) {
+    doc.text(`Observaciones: ${proyecto.notas}`, 14, 48);
+  }
+
+  let yPos = 55;
+
+  // Tableros
+  for (const tablero of tableros) {
+    if (yPos > 250) { doc.addPage(); yPos = 20; }
+
+    const circuitos = await listar('circuitos', 'tableroId', tablero.id);
+
+    doc.setFontSize(13);
+    doc.setTextColor(26, 31, 46);
+    doc.setFont(undefined, 'bold');
+    doc.text(`Tablero: ${tablero.nombre}`, 14, yPos);
+    yPos += 5;
+
+    doc.setFontSize(9);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(100, 100, 100);
+    const inst = `${tablero.tipoInstalacion}${tablero.tensionAlimentacion ? ' ' + tablero.tensionAlimentacion : ''} · ${tablero.tieneTierra ? 'Con tierra' : 'Sin tierra'}`;
+    doc.text(inst, 14, yPos);
+    yPos += 5;
+
+    if (tablero.notas) {
+      doc.text(`Notas: ${tablero.notas}`, 14, yPos);
+      yPos += 5;
+    }
+
+    // Tabla de circuitos
+    const headers = [['Circuito', 'V', 'I Nom (A)', 'I Pico (A)', 'Fases', 'Crítica', 'Notas']];
+    const rows = [];
+
+    for (const c of circuitos) {
+      const equipos = await listar('equipos', 'circuitoId', c.id);
+
+      rows.push([
+        c.nombre,
+        c.voltaje ? String(c.voltaje) : '-',
+        c.nominal ? String(c.nominal) : '-',
+        c.pico ? String(c.pico) : '-',
+        c.fases || '-',
+        c.esCritica ? 'Sí' : 'No',
+        c.notas || ''
+      ]);
+
+      for (const eq of equipos) {
+        rows.push([
+          `  └ ${eq.nombre}`,
+          '-',
+          eq.nominal ? String(eq.nominal) : '-',
+          eq.pico ? String(eq.pico) : '-',
+          '-',
+          '-',
+          eq.notas || ''
+        ]);
+      }
+    }
+
+    doc.autoTable({
+      startY: yPos + 2,
+      head: headers,
+      body: rows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [26, 31, 46],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8
+      },
+      bodyStyles: { fontSize: 8 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      columnStyles: {
+        0: { cellWidth: 50 },
+        1: { cellWidth: 15, halign: 'center' },
+        2: { cellWidth: 20, halign: 'center' },
+        3: { cellWidth: 20, halign: 'center' },
+        4: { cellWidth: 15, halign: 'center' },
+        5: { cellWidth: 15, halign: 'center' },
+        6: { cellWidth: 'auto' }
+      }
+    });
+
+    let yExtra = 0;
+    if (tablero.fotos && tablero.fotos.length > 0) {
+      yPos = doc.lastAutoTable.finalY + 6;
+      doc.setFontSize(9);
+      doc.setTextColor(100, 100, 100);
+      doc.setFont(undefined, 'normal');
+      doc.text('Fotos del tablero:', 14, yPos);
+      yPos += 4;
+      const maxFotos = Math.min(tablero.fotos.length, 2);
+      const imgW = 60, imgH = 45;
+      for (let fi = 0; fi < maxFotos; fi++) {
+        try { doc.addImage(tablero.fotos[fi], 'JPEG', 14 + fi * (imgW + 5), yPos, imgW, imgH); } catch(pe) {}
+      }
+      yExtra = imgH + 12;
+    }
+    yPos = doc.lastAutoTable.finalY + 12 + yExtra;
+  }
+
+  // Pie de página
+  const totalPag = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPag; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(150, 150, 150);
+    doc.text(`Generado por Levantamiento de Cargas · Página ${i} de ${totalPag}`, 14, 288);
+  }
+
+  return doc;
+}
+
+async function exportarPDF(proyectoId, compartir) {
+  mostrarSpinner('Generando PDF...');
+  try {
+    const doc = await generarPDF(proyectoId);
+    const pdfBlob = doc.output('blob');
+    const filename = `levantamiento-${proyectoId.slice(0,8)}.pdf`;
+
+    if (compartir && navigator.share && navigator.canShare) {
+      try {
+        const file = new File([pdfBlob], filename, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: 'Levantamiento de Cargas',
+            text: 'Informe de levantamiento de cargas eléctricas',
+            files: [file]
+          });
+          ocultarSpinner();
+          return;
+        }
+      } catch(e) {
+        // Fallback a descarga si share falla
+      }
+    }
+
+    // Descargar
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    ocultarSpinner();
+  } catch(e) {
+    ocultarSpinner();
+    alert('Error al generar PDF: ' + e.message);
+  }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+// Debug check - si ves este texto la app está viva
+document.addEventListener('DOMContentLoaded', function() {
+  try {
+    document.getElementById('header-fecha').textContent = hoy();
+    // Marca visible de que JS funciona
+    const debug = document.createElement('div');
+    debug.id = 'js-status';
+    debug.style.cssText = 'position:fixed;bottom:5px;left:5px;background:#3fb950;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;z-index:999';
+    debug.textContent = 'JS OK ✓';
+    document.body.appendChild(debug);
+  } catch(e) {
+    console.error('Init error:', e);
+  }
+
+  (async () => {
+    // Service Worker
+    if ('serviceWorker' in navigator) {
+      try {
+        await navigator.serviceWorker.register('sw.js');
+      } catch(e) {
+        console.warn('Service Worker no disponible:', e);
+      }
+    }
+
+    // IndexedDB
+    try {
+      window._db = await abrirDB();
+    } catch(e) {
+      console.error('Error abriendo DB:', e);
+      document.getElementById('proyectos-list').innerHTML =
+        '<div class="empty-state"><div class="empty-text">Error al abrir la base de datos: ' + e.message + '</div></div>';
+      return;
+    }
+
+    // Pantalla inicial
+    NAV.ir('proyectos');
+  })();
+});
+</script>
+</body>
+</html>
